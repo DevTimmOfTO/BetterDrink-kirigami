@@ -102,9 +102,28 @@ from KDE's package registry, using the dependency list in `.kde-ci.yml`.
 Work files live in `~/.cache/betterdrink-android/`. Use
 `tools/android-build.sh --shell` to open a shell in the container.
 
-The APK is arm64 only, needs Android 9 or newer, and is signed with a
-locally generated debug key. That's fine for sideloading, but not for app
-stores.
+The APK is arm64 only and needs Android 9 or newer.
+
+**Signing.** Android installs a new APK over an old one only if both are
+signed with the same key. To sign with your own fixed key, set:
+
+```sh
+export BETTERDRINK_KEYSTORE=/path/to/android-release.keystore
+export BETTERDRINK_KEYSTORE_PASSWORD=...
+export BETTERDRINK_KEY_ALIAS=betterdrink   # the default
+tools/android-build.sh
+```
+
+You can create a key with:
+
+```sh
+keytool -genkeypair -keystore android-release.keystore -storetype PKCS12 \
+  -alias betterdrink -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Keep it out of the repository, and back it up: without the key, existing
+installs can't be updated. Without these variables, the script makes a
+local debug key once and reuses it.
 
 ### Continuous integration
 
@@ -114,8 +133,24 @@ tests the desktop version on every push and pull request. On pushes to
 you can download from the run's artifacts. Pushing a tag such as `v0.2.0`
 publishes both as a GitHub release.
 
-CI generates a fresh debug key for every run. To update a CI-built APK on a
-phone, uninstall the previous one first.
+CI signs the APK with the same fixed key every time, taken from two
+repository secrets (Settings → Secrets and variables → Actions):
+
+| Secret | Value |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | the keystore file, base64-encoded: `base64 -w0 android-release.keystore` |
+| `ANDROID_KEYSTORE_PASSWORD` | its password |
+
+With the GitHub CLI:
+
+```sh
+base64 -w0 android-release.keystore | gh secret set ANDROID_KEYSTORE_BASE64
+gh secret set ANDROID_KEYSTORE_PASSWORD
+```
+
+If the secrets are missing, branch builds fall back to a throwaway debug
+key with a warning, and tagged releases fail. That way, a release is never
+signed with the wrong key.
 
 ## Project layout
 

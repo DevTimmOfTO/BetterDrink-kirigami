@@ -9,8 +9,12 @@
 #
 # Needs podman (or docker). The project folder is mounted read-only; the
 # work folder (dependency downloads, build tree) is ~/.cache/betterdrink-android.
-# The APK is signed with a debug key (~/.cache/betterdrink-android/
-# debug.keystore): fine for installing with adb, not for a store.
+# Signing: with BETTERDRINK_KEYSTORE set to a keystore file, the APK is signed
+# with that key (password in BETTERDRINK_KEYSTORE_PASSWORD, alias in
+# BETTERDRINK_KEY_ALIAS, default "betterdrink"). Use the same key for every
+# build so new APKs install as updates over old ones; CI gets it from repository
+# secrets. Without it, a local debug key (~/.cache/betterdrink-android/
+# debug.keystore) is made once and used: fine for adb, not for a store.
 set -euo pipefail
 
 project="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
@@ -87,18 +91,27 @@ cp -r /work/src/_install/lib/qml/org/kde/kirigami/breeze-internal "$icons"
 rm -rf /work/build/android-build
 cmake --build /work/build --target apk
 
-# Sign with a debug key (made once, kept in the work folder), so adb and
-# the emulator accept the APK.
-keystore=/work/debug.keystore
-if [ ! -f "$keystore" ]; then
-    keytool -genkeypair -keystore "$keystore" -storepass android -keypass android \
-        -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
-        -dname "CN=Android Debug,O=Android,C=US" > /dev/null 2>&1
+# Sign with the key given in BETTERDRINK_KEYSTORE (mounted at /signing), or
+# else with a debug key made once and kept in the work folder.
+if [ -f /signing/release.keystore ]; then
+    echo "== Signing with $KEY_ALIAS from BETTERDRINK_KEYSTORE"
+    keystore=/signing/release.keystore alias="$KEY_ALIAS" pass_env=KEYSTORE_PASSWORD
+else
+    echo "== Signing with the local debug key"
+    keystore=/work/debug.keystore alias=androiddebugkey pass_env=DEBUG_PASSWORD
+    export DEBUG_PASSWORD=android
+    if [ ! -f "$keystore" ]; then
+        keytool -genkeypair -keystore "$keystore" -storepass android -keypass android \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US" > /dev/null 2>&1
+    fi
 fi
 tools="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS_REVISION"
 unsigned=$(find /work/build/android-build -name '*-unsigned.apk' -path '*outputs/apk*' | head -1)
 "$tools/zipalign" -f -p 4 "$unsigned" /work/aligned.apk
-"$tools/apksigner" sign --ks "$keystore" --ks-pass pass:android --out /out/betterdrink-arm64.apk /work/aligned.apk
+"$tools/apksigner" sign --ks "$keystore" --ks-key-alias "$alias" \
+    --ks-pass "env:$pass_env" --out /out/betterdrink-arm64.apk /work/aligned.apk
+"$tools/apksigner" verify --print-certs /out/betterdrink-arm64.apk | grep -m1 'certificate DN' || true
 echo "== Done: build-android/betterdrink-arm64.apk"
 EOF
 )
@@ -106,9 +119,22 @@ EOF
 tty_flags=()
 [ -t 0 ] && tty_flags=(-it)
 
+signing=()
+if [ -n "${BETTERDRINK_KEYSTORE:-}" ]; then
+    if [ ! -f "$BETTERDRINK_KEYSTORE" ] || [ -z "${BETTERDRINK_KEYSTORE_PASSWORD:-}" ]; then
+        echo "BETTERDRINK_KEYSTORE needs an existing file and BETTERDRINK_KEYSTORE_PASSWORD" >&2
+        exit 1
+    fi
+    # The password goes in by variable name only, so it never shows in ps.
+    export KEYSTORE_PASSWORD="$BETTERDRINK_KEYSTORE_PASSWORD"
+    signing=(-v "$(readlink -f "$BETTERDRINK_KEYSTORE"):/signing/release.keystore:ro,z"
+             -e KEYSTORE_PASSWORD -e KEY_ALIAS="${BETTERDRINK_KEY_ALIAS:-betterdrink}")
+fi
+
 exec "$engine" run --rm "${tty_flags[@]}" \
     --userns=keep-id \
     -e PACKAGE_PROJECT="$package_project" \
+    "${signing[@]}" \
     -v "$project:/project:ro,Z" \
     -v "$work:/work:Z" \
     -v "$project/build-android:/out:Z" \
