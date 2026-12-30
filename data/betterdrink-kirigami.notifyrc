@@ -1,0 +1,17 @@
+[Global]
+IconName=org.kde.betterdrink
+Name=BetterDrink
+Name[de]=BetterDrink
+Name[fr]=BetterDrink
+Comment=BetterDrink
+DesktopEntry=org.kde.betterdrink
+
+[Event/reminder]
+Name=Drink reminder
+Name[de]=Trinkerinnerung
+Name[fr]=Rappel pour boire
+Comment=Time to drink some water
+Comment[de]=Zeit, etwas Wasser zu trinken
+Comment[fr]=C'est l'heure de boire de l'eau
+Action=Popup
+Urgency=Normal

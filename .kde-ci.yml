@@ -1,0 +1,27 @@
+# Dependencies for KDE's CI tooling (sysadmin/ci-utilities). Used by
+# tools/android-build.sh to download prebuilt KDE Frameworks for Android
+# instead of compiling them, and ready for a KDE GitLab CI setup later.
+Dependencies:
+  - 'on': ['Linux', 'FreeBSD', 'Windows', 'Android']
+    'require':
+      'frameworks/extra-cmake-modules': '@stable-kf6'
+      'frameworks/kcoreaddons': '@stable-kf6'
+      'frameworks/kconfig': '@stable-kf6'
+      'frameworks/ki18n': '@stable-kf6'
+      'frameworks/kirigami': '@stable-kf6'
+      'frameworks/knotifications': '@stable-kf6'
+      'frameworks/kitemmodels': '@stable-kf6'
+      'libraries/kirigami-addons': '@stable-kf6'
+
+  - 'on': ['Linux', 'FreeBSD', 'Windows']
+    'require':
+      'frameworks/kcolorscheme': '@stable-kf6'
+      'frameworks/qqc2-desktop-style': '@stable-kf6'
+
+  # Touch-first QtQuick Controls style that main.cpp selects on Android.
+  - 'on': ['Android']
+    'require':
+      'plasma/qqc2-breeze-style': '@stable-kf6'
+
+Options:
+  run-tests: true

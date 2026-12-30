@@ -1,0 +1,20 @@
+[Desktop Entry]
+Type=Application
+Name=BetterDrink
+Name[de]=BetterDrink
+Name[fr]=BetterDrink
+GenericName=Hydration Reminder
+GenericName[de]=Trinkerinnerung
+GenericName[fr]=Rappel d'hydratation
+Comment=Reminds you to drink water throughout the day
+Comment[de]=Erinnert dich über den Tag verteilt daran, Wasser zu trinken
+Comment[fr]=Vous rappelle de boire de l'eau tout au long de la journée
+Exec=betterdrink-kirigami
+Icon=org.kde.betterdrink
+Terminal=false
+Categories=Qt;KDE;Utility;
+Keywords=water;drink;hydration;reminder;health;
+Keywords[de]=Wasser;trinken;Hydration;Erinnerung;Gesundheit;
+StartupNotify=true
+StartupWMClass=betterdrink-kirigami
+X-KDE-FormFactor=handset;tablet;desktop;

@@ -1,0 +1,82 @@
+<?xml version="1.0"?>
+<!--
+  Overlaid onto Qt's own Android manifest template by androiddeployqt at
+  build time (via CMakeLists.txt's QT_ANDROID_PACKAGE_SOURCE_DIR). Package
+  name intentionally follows KDE's org.kde.* convention (see Itinerary,
+  NeoChat, Tokodon) rather than mirroring the Flutter reference's
+  com.betterdrink.betterdrink — the two are meant to be installable side by
+  side on the same device for an actual visual comparison.
+
+  %%INSERT_APP_LIB_NAME%% is substituted by androiddeployqt; leave it as-is.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+          package="org.kde.betterdrink"
+          android:versionName="0.2.0"
+          android:versionCode="2"
+          android:installLocation="auto">
+
+    <!-- minSdk/targetSdk come from CMakeLists.txt (QT_ANDROID_MIN_SDK_VERSION
+         and QT_ANDROID_TARGET_SDK_VERSION); Gradle ignores uses-sdk here. -->
+
+    <!-- Android 13+ (API 33) runtime permission; requested from QML at
+         startup via org.kde.notification's NotificationPermission
+         singleton — see qml/Main.qml. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+
+    <!-- No runtime dialog for this one, only a settings deep link; see
+         AndroidPermissions::requestExactAlarmPermission() in
+         src/androidpermissions.cpp for why this is flagged as unverified. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+
+    <!-- Declared for parity with the Flutter reference's manifest, which
+         uses this to re-arm its AlarmManager-backed reminder after a
+         reboot. This build has no AlarmManager entry to re-arm in the
+         first place (see "Limitations" in README.md), so
+         this permission is currently unused — kept here as a marker of
+         what a real background-delivery implementation would need. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+
+    <application android:name="org.qtproject.qt.android.bindings.QtApplication"
+                 android:label="BetterDrink"
+                 android:icon="@mipmap/ic_launcher"
+                 android:allowBackup="true"
+                 android:fullBackupContent="false">
+
+        <!--
+          Breeze icons: Android has no icon theme, so the build bundles the
+          icons the QML uses into the APK's assets, where Kirigami looks
+          for them (kirigami_package_breeze_icons() in CMakeLists.txt and
+          the copy step in tools/android-build.sh).
+        -->
+        <activity android:name="org.qtproject.qt.android.bindings.QtActivity"
+                  android:label="BetterDrink"
+                  android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|layoutDirection|locale|fontScale|keyboard|keyboardHidden|navigation"
+                  android:exported="true"
+                  android:launchMode="singleTop"
+                  android:screenOrientation="unspecified"
+                  android:windowSoftInputMode="adjustResize">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+
+            <meta-data android:name="android.app.lib_name" android:value="-- %%INSERT_APP_LIB_NAME%% --"/>
+            <meta-data android:name="android.app.extract_android_style" android:value="minimal"/>
+
+            <!--
+              Rough edge: gesture navigation. Kirigami's PageRow relies on
+              horizontal swipes both for its own column-collapse
+              interactions (swiping between Home and Settings when shown as
+              adjacent columns on a wide/tablet layout) and for the
+              GlobalDrawer's edge-swipe-to-open gesture. Android 10+'s
+              system-wide back/forward edge-swipe gesture nav claims the
+              same screen edges. Where exactly the two arbitrate hasn't
+              been checked on a real device yet — if the
+              GlobalDrawer is hard to open by edge swipe, that's why; the
+              drawer's hamburger button in the page header remains the
+              reliable fallback regardless.
+            -->
+        </activity>
+    </application>
+</manifest>

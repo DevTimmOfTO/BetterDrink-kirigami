@@ -1,0 +1,19 @@
+# Build trees (build/, build-android/, build-arm64/, ...)
+build*/
+android-build/
+*.apk
+*.keystore
+
+# IDE files
+*.user
+*.user.*
+CMakeLists.txt.user
+CMakeCache.txt
+CMakeFiles/
+compile_commands.json
+.vscode/
+.idea/
+
+# Local tool settings and notes
+.claude/settings.local.json
+kirigami-try.txt

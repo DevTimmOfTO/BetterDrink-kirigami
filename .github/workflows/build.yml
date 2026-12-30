@@ -1,0 +1,93 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux desktop (build + tests)
+    runs-on: ubuntu-24.04
+    container: registry.fedoraproject.org/fedora:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          dnf install -y --setopt=install_weak_deps=False \
+            cmake ninja-build gcc-c++ extra-cmake-modules gettext \
+            qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtsvg-devel \
+            kf6-kirigami-devel kf6-kirigami-addons kf6-kcoreaddons-devel \
+            kf6-kconfig-devel kf6-ki18n-devel kf6-kcolorscheme-devel \
+            kf6-knotifications kf6-qqc2-desktop-style \
+            appstream desktop-file-utils
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+      - name: Build
+        run: cmake --build build
+      - name: Test
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --test-dir build --output-on-failure
+
+  android:
+    name: Android APK (arm64)
+    # Pulls KDE's ~7 GB Android CI image, so only for main, tags and manual runs.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: Build APK
+        run: tools/android-build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: betterdrink-android-arm64
+          path: build-android/betterdrink-arm64.apk
+          if-no-files-found: error
+
+  postmarketos:
+    name: postmarketOS / Alpine (aarch64)
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install podman
+        run: command -v podman || { sudo apt-get update && sudo apt-get install -y podman; }
+      - name: Build
+        env:
+          PREFIX: /usr
+        run: tools/linux-arm64-build.sh
+      - name: Package
+        run: tar -C build-arm64/stage -czf betterdrink-postmarketos-aarch64.tar.gz usr
+      - uses: actions/upload-artifact@v4
+        with:
+          name: betterdrink-postmarketos-aarch64
+          path: betterdrink-postmarketos-aarch64.tar.gz
+          if-no-files-found: error
+
+  release:
+    name: GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, android, postmarketos]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" --title "BetterDrink $GITHUB_REF_NAME" --generate-notes
