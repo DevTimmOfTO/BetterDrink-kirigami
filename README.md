@@ -131,7 +131,9 @@ local debug key once and reuses it.
 tests the desktop version on every push and pull request. On pushes to
 `main` it also builds the Android APK and the postmarketOS tarball, which
 you can download from the run's artifacts. Pushing a tag such as `v0.2.0`
-publishes both as a GitHub release.
+publishes both as a GitHub release. The postmarketOS build uses GitHub's
+free arm64 runners, which are only available to public repositories, so it
+is skipped while the repository is private.
 
 CI signs the APK with the same fixed key every time, taken from two
 repository secrets (Settings → Secrets and variables → Actions):
