@@ -132,7 +132,7 @@ if [ -n "${BETTERDRINK_KEYSTORE:-}" ]; then
 fi
 
 exec "$engine" run --rm "${tty_flags[@]}" \
-    --userns=keep-id \
+    --userns=keep-id:uid=1000,gid=1000 \
     -e PACKAGE_PROJECT="$package_project" \
     "${signing[@]}" \
     -v "$project:/project:ro,Z" \
